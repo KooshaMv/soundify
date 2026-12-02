@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart'
-    show ChangeNotifier, kIsWeb, debugPrint;
+    show ChangeNotifier, debugPrint;
 import 'package:soundify/core/errors.dart';
 
 import 'package:just_audio/just_audio.dart';
@@ -34,12 +34,15 @@ class MusicController extends ChangeNotifier {
         notifyListeners();
       }
     });
+    // The whole queue is loaded into the player as one playlist, so it
+    // moves to the next track by itself when one ends (honouring shuffle
+    // and repeat). At the very end it simply stops.
     _player.processingStateStream.listen((s) {
-      if (s == ProcessingState.completed &&
-          _index >= 0 &&
-          _index < queue.length - 1) {
-        _index += 1;
-        _openCurrent();
+      if (s == ProcessingState.completed) {
+        // End of the queue: stop on the first song, ready to play again.
+        final order = _player.effectiveIndices;
+        _player.pause();
+        _player.seek(Duration.zero, index: order.isEmpty ? 0 : order.first);
       }
       notifyListeners();
     });
@@ -72,6 +75,7 @@ class MusicController extends ChangeNotifier {
   /// Called on logout: stops playback and forgets the user's data.
   Future<void> reset() async {
     await stop();
+    queue = [];
     favoriteIds.clear();
     favorites = [];
     favoritesError = null;
@@ -104,28 +108,38 @@ class MusicController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// One queue entry. The MediaItem tag is what the system notification
+  /// and lock screen show (cover, title, artist).
+  AudioSource _source(Track t) => AudioSource.uri(
+        Uri.parse(t.streamUrl),
+        tag: MediaItem(
+          id: t.id,
+          album: t.album,
+          title: t.title,
+          artist: t.artist,
+          artUri: Uri.tryParse(t.coverUrl),
+          duration: t.duration > 0 ? Duration(seconds: t.duration) : null,
+        ),
+      );
+
   Future<void> _openCurrent() async {
     if (current == null) return;
-    await _player.setAudioSources(
-      [
-        for (final t in queue)
-          AudioSource.uri(
-            Uri.parse(t.streamUrl),
-            tag: MediaItem(
-              id: t.id,
-              album: t.album,
-              title: t.title,
-              artist: t.artist,
-              artUri: Uri.tryParse(t.coverUrl),
-              duration: t.duration > 0 ? Duration(seconds: t.duration) : null,
-            ),
-          ),
-      ],
-      initialIndex: _index,
-      initialPosition: Duration.zero,
-      preload: true,
-    );
+    try {
+      await _player.setAudioSources(
+        [for (final t in queue) _source(t)],
+        initialIndex: _index,
+        initialPosition: Duration.zero,
+        preload: true,
+      );
+    } catch (e) {
+      debugPrint('open queue: $e');
+      playbackError = 'پخش این آهنگ ممکن نشد؛ اتصال اینترنت را بررسی کنید.';
+      notifyListeners();
+    }
   }
+
+  /// Set when a track cannot be loaded; the UI shows it once.
+  String? playbackError;
 
   // ---- Controls ------------------------------------------------------------
   Future<void> toggle() async => isPlaying ? _player.pause() : _player.play();
@@ -141,22 +155,23 @@ class MusicController extends ChangeNotifier {
   }
 
   Future<void> next() async {
-    if (_index < queue.length - 1) {
-      _index += 1;
-      await _openCurrent();
-      await _player.play();
-      notifyListeners();
-    }
+    if (!_player.hasNext) return;
+    await _player.seekToNext();
+    await _player.play();
   }
 
+  /// Like most players: restarts the song if it has played more than three
+  /// seconds, otherwise goes to the previous one.
   Future<void> previous() async {
-    if (_index > 0) {
-      _index -= 1;
-      await _openCurrent();
-      await _player.play();
-      notifyListeners();
+    if (position > const Duration(seconds: 3) || !_player.hasPrevious) {
+      await _player.seek(Duration.zero);
+    } else {
+      await _player.seekToPrevious();
     }
+    await _player.play();
   }
+
+  bool get hasNext => _player.hasNext;
 
   Future<void> seekTo(Duration d) => _player.seek(d);
 
@@ -165,6 +180,7 @@ class MusicController extends ChangeNotifier {
 
   Future<void> toggleShuffle() async {
     shuffle = !shuffle;
+    if (shuffle) await _player.shuffle();
     await _player.setShuffleModeEnabled(shuffle);
     notifyListeners();
   }
@@ -190,8 +206,9 @@ class MusicController extends ChangeNotifier {
       await _openCurrent();
       notifyListeners();
     } else if (!queue.any((t) => t.id == track.id)) {
+      // Insert without reloading, so the current song keeps playing.
       queue.insert(_index + 1, track);
-      await _openCurrent();
+      await _player.insertAudioSource(_index + 1, _source(track));
       notifyListeners();
     }
   }
@@ -242,10 +259,3 @@ class MusicController extends ChangeNotifier {
   }
 }
 
-extension<T> on List<T> {
-  Iterable<(int, T)> get indexed sync* {
-    for (var i = 0; i < length; i++) {
-      yield (i, this[i]);
-    }
-  }
-}

@@ -36,6 +36,16 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final session = context.watch<SessionController>();
+    final playbackError = context.select<MusicController, String?>(
+        (m) => m.playbackError);
+    if (playbackError != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(playbackError)));
+        context.read<MusicController>().playbackError = null;
+      });
+    }
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(

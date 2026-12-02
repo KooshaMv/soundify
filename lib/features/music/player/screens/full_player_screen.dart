@@ -42,6 +42,7 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> {
                   Row(
                     children: [
                       IconButton(
+                        tooltip: 'بستن پلیر',
                         icon: const Icon(Icons.keyboard_arrow_down_rounded,
                             color: AppColors.darkText, size: 30),
                         onPressed: () => Navigator.of(context).pop(),
@@ -122,12 +123,14 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
                       IconButton(
+                        tooltip: 'آهنگ قبلی',
                         icon: const Icon(Icons.skip_previous_rounded,
                             color: AppColors.darkText, size: 34),
                         onPressed: music.previous,
                       ),
                       _PlayButton(music: music),
                       IconButton(
+                        tooltip: 'آهنگ بعدی',
                         icon: const Icon(Icons.skip_next_rounded,
                             color: AppColors.darkText, size: 34),
                         onPressed: music.next,
@@ -184,7 +187,8 @@ class _PlayButton extends StatelessWidget {
       ),
       child: IconButton(
         iconSize: 44,
-        icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+        tooltip: playing ? 'توقف' : 'پخش',
+                        icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
             color: Colors.white),
         onPressed: music.toggle,
       ),
