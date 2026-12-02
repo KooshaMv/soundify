@@ -54,3 +54,4 @@ app.*.map.json
 # Build outputs and local zips
 *.zip
 *.apk
+/android/.kotlin/
