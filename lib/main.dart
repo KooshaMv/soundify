@@ -24,7 +24,8 @@ Future<void> main() async {
       // Required together with an ongoing notification; the notification
       // stays visible (and dismissible) while paused.
       androidStopForegroundOnPause: true,
-      androidNotificationIcon: 'mipmap/ic_launcher',
+      // White silhouette: Android draws notification icons as a mask.
+      androidNotificationIcon: 'drawable/ic_stat_music',
     );
   }
 
