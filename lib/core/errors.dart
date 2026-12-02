@@ -3,7 +3,10 @@ import 'package:flutter/foundation.dart';
 
 /// A typed exception thrown for every non-2xx API response.
 class ApiException implements Exception {
-  ApiException(this.code, this.message, [this.details]);
+  ApiException(this.code, this.message, [this.details, this.errorCode]);
+
+  /// The server's machine-readable code, e.g. `already_favorited`.
+  final String? errorCode;
 
   /// HTTP status code (or 0 for network-level failures).
   final int code;
@@ -30,17 +33,19 @@ class ApiException implements Exception {
     if (response == null) return NetworkException();
     var message = 'خطای ناشناخته از سرور';
     Map<String, dynamic>? details;
+    String? errorCode;
     final data = response.data;
     if (data is Map && data['error'] is Map) {
       final err = data['error'] as Map;
-      message = _persian[err['code']] ?? (err['message'] as String?) ?? message;
+      errorCode = err['code'] as String?;
+      message = _persian[errorCode] ?? (err['message'] as String?) ?? message;
       details = err['details'] is Map
           ? Map<String, dynamic>.from(err['details'] as Map)
           : null;
     } else if (data is Map && data['detail'] is String) {
       message = data['detail'] as String;
     }
-    return ApiException(response.statusCode ?? 0, message, details);
+    return ApiException(response.statusCode ?? 0, message, details, errorCode);
   }
 
   /// Persian text for the server's known error codes.
@@ -57,6 +62,8 @@ class ApiException implements Exception {
     'otp_attempts_exceeded': 'تعداد تلاش‌ها تمام شد؛ کد جدید بگیرید.',
     'rate_limited': 'کمی صبر کنید و دوباره تلاش کنید.',
     'not_found': 'مورد خواسته‌شده پیدا نشد.',
+    'already_in_playlist': 'این آهنگ از قبل در این پلی‌لیست هست.',
+    'already_favorited': 'این آهنگ از قبل در علاقه‌مندی‌ها هست.',
   };
 
   @override

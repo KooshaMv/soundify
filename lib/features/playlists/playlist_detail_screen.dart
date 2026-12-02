@@ -91,7 +91,15 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
                                 child: const Icon(Icons.delete_rounded,
                                     color: Colors.white),
                               ),
-                              onDismissed: (_) => c.removeTrack(p.id, t.id),
+                              onDismissed: (_) async {
+                                final messenger = ScaffoldMessenger.of(context);
+                                final ok = await c.removeTrack(p.id, t.id);
+                                messenger.showSnackBar(SnackBar(
+                                    content: Text(ok
+                                        ? '«${t.title}» از پلی‌لیست حذف شد.'
+                                        : (c.actionError ??
+                                            'حذف انجام نشد.'))));
+                              },
                               child: TrackTile(
                                 track: t,
                                 onTap: () =>

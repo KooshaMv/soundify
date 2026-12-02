@@ -67,7 +67,7 @@ Future<void> showAddToPlaylistSheet(BuildContext context, Track track) async {
     final created = await playlists.create(name, '');
     if (created == null) {
       messenger.showSnackBar(SnackBar(
-          content: Text(playlists.error ?? 'ساخت پلی‌لیست انجام نشد.')));
+          content: Text(playlists.actionError ?? 'ساخت پلی‌لیست انجام نشد.')));
       return;
     }
     target = created.id;
@@ -76,7 +76,7 @@ Future<void> showAddToPlaylistSheet(BuildContext context, Track track) async {
   messenger.showSnackBar(SnackBar(
       content: Text(ok
           ? '«${track.title}» به پلی‌لیست اضافه شد.'
-          : (playlists.error ?? 'افزودن انجام نشد.'))));
+          : (playlists.actionError ?? 'افزودن انجام نشد.'))));
 }
 
 /// A small dialog asking for a playlist name. Returns null on cancel.

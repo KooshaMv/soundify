@@ -11,7 +11,12 @@ class PlaylistController extends ChangeNotifier {
 
   List<Playlist> list = [];
   bool loading = false;
+  /// Error of the last list load (shown as the list's error state).
   String? error;
+
+  /// Error of the last action (create, add, remove, …); shown as a message,
+  /// never instead of the list.
+  String? actionError;
   Playlist? currentDetail;
   bool detailLoading = false;
   String? detailError;
@@ -41,7 +46,7 @@ class PlaylistController extends ChangeNotifier {
         await load();
         return value;
       case Failure(:final error):
-        this.error = error.message;
+        actionError = error.message;
         notifyListeners();
         return null;
     }
@@ -62,7 +67,7 @@ class PlaylistController extends ChangeNotifier {
       notifyListeners();
       return true;
     }
-    error = (r as Failure).error.message;
+    actionError = (r as Failure).error.message;
     notifyListeners();
     return false;
   }
@@ -93,7 +98,7 @@ class PlaylistController extends ChangeNotifier {
       notifyListeners();
       return true;
     }
-    error = (r as Failure).error.message;
+    actionError = (r as Failure).error.message;
     notifyListeners();
     return false;
   }
@@ -109,28 +114,33 @@ class PlaylistController extends ChangeNotifier {
       if (currentDetail?.id == playlistId) await open(playlistId);
       return true;
     }
-    error = (r as Failure).error.message;
+    actionError = (r as Failure).error.message;
     notifyListeners();
     return false;
   }
 
+  /// Removes the track at once (a swiped row must leave the list in the
+  /// same frame) and puts it back if the server refuses.
   Future<bool> removeTrack(int playlistId, String trackId) async {
-    final r = await _repo.removeTrackFromPlaylist(playlistId, trackId);
-    if (r is Success) {
-      final i = list.indexWhere((p) => p.id == playlistId);
-      if (i >= 0) {
-        list[i] = list[i].copyWith(trackCount: list[i].trackCount - 1);
-      }
-      if (currentDetail?.id == playlistId) {
-        currentDetail = currentDetail!.copyWith(
-            tracks: currentDetail!.tracks
-                .where((t) => t.track.id != trackId)
-                .toList());
-      }
-      notifyListeners();
-      return true;
+    final before = currentDetail;
+    final i = list.indexWhere((p) => p.id == playlistId);
+    if (i >= 0) {
+      list[i] = list[i].copyWith(trackCount: list[i].trackCount - 1);
     }
-    error = (r as Failure).error.message;
+    if (currentDetail?.id == playlistId) {
+      currentDetail = currentDetail!.copyWith(
+          tracks: currentDetail!.tracks
+              .where((t) => t.track.id != trackId)
+              .toList());
+    }
+    notifyListeners();
+    final r = await _repo.removeTrackFromPlaylist(playlistId, trackId);
+    if (r is Success) return true;
+    if (i >= 0) {
+      list[i] = list[i].copyWith(trackCount: list[i].trackCount + 1);
+    }
+    if (before?.id == playlistId) currentDetail = before;
+    actionError = (r as Failure).error.message;
     notifyListeners();
     return false;
   }

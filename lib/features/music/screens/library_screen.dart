@@ -179,7 +179,12 @@ Future<void> _createPlaylist(BuildContext context) async {
   );
   if (ok == true && context.mounted) {
     final c = context.read<PlaylistController>();
-    await c.create(name.text.trim(), description.text.trim());
+    final messenger = ScaffoldMessenger.of(context);
+    final created = await c.create(name.text.trim(), description.text.trim());
+    messenger.showSnackBar(SnackBar(
+        content: Text(created != null
+            ? 'پلی‌لیست «${created.name}» ساخته شد.'
+            : (c.actionError ?? 'ساخت پلی‌لیست انجام نشد.'))));
   }
 }
 
