@@ -154,24 +154,41 @@ class MusicController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The queue entry [offset] steps away in play order (shuffle aware).
+  /// Unlike just_audio's own next/previous, "repeat one" does not pin the
+  /// buttons to the current song: Next always moves on, as in most players.
+  int? _neighbour(int offset) {
+    final order = _player.effectiveIndices;
+    final cur = _player.currentIndex;
+    if (order.isEmpty || cur == null) return null;
+    var pos = order.indexOf(cur) + offset;
+    if (pos < 0 || pos >= order.length) {
+      if (loopMode == LoopMode.off) return null;
+      pos %= order.length;
+    }
+    return order[pos];
+  }
+
   Future<void> next() async {
-    if (!_player.hasNext) return;
-    await _player.seekToNext();
+    final i = _neighbour(1);
+    if (i == null) return;
+    await _player.seek(Duration.zero, index: i);
     await _player.play();
   }
 
   /// Like most players: restarts the song if it has played more than three
   /// seconds, otherwise goes to the previous one.
   Future<void> previous() async {
-    if (position > const Duration(seconds: 3) || !_player.hasPrevious) {
+    final i = _neighbour(-1);
+    if (position > const Duration(seconds: 3) || i == null) {
       await _player.seek(Duration.zero);
     } else {
-      await _player.seekToPrevious();
+      await _player.seek(Duration.zero, index: i);
     }
     await _player.play();
   }
 
-  bool get hasNext => _player.hasNext;
+  bool get hasNext => _neighbour(1) != null;
 
   Future<void> seekTo(Duration d) => _player.seek(d);
 
@@ -187,12 +204,13 @@ class MusicController extends ChangeNotifier {
 
   Future<void> cycleLoop() async {
     switch (loopMode) {
+      // Off -> repeat all -> repeat one -> off, as in most players.
       case LoopMode.off:
-        loopMode = LoopMode.one;
-      case LoopMode.all:
-        loopMode = LoopMode.off;
-      case LoopMode.one:
         loopMode = LoopMode.all;
+      case LoopMode.all:
+        loopMode = LoopMode.one;
+      case LoopMode.one:
+        loopMode = LoopMode.off;
     }
     await _player.setLoopMode(loopMode);
     notifyListeners();
@@ -217,14 +235,24 @@ class MusicController extends ChangeNotifier {
   Future<Result<void>> toggleFavorite(
       Track track, Future<Result<void>> Function() api) async {
     final wasFavorite = favoriteIds.contains(track.id);
+    final previousList = favorites;
     if (wasFavorite) {
       favoriteIds.remove(track.id);
+      favorites = [...favorites]..removeWhere((t) => t.id == track.id);
     } else {
       favoriteIds.add(track.id);
+      // Newest like first, like the server's own list.
+      favorites = [track.copyWith(isFavorite: true), ...favorites];
     }
     _patchQueueFavorite(track.id);
     notifyListeners();
     final result = await api();
+    // Already in the state we wanted (e.g. liked from another device):
+    // keep the new state instead of rolling back.
+    if (result case Failure(:final error)
+        when error.errorCode == 'already_favorited' || error.code == 404) {
+      return const Success(null);
+    }
     if (result is Failure) {
       // Roll the optimistic change back if the server refused.
       if (wasFavorite) {
@@ -232,6 +260,7 @@ class MusicController extends ChangeNotifier {
       } else {
         favoriteIds.remove(track.id);
       }
+      favorites = previousList;
       _patchQueueFavorite(track.id);
       notifyListeners();
       return Failure(result.error);
@@ -242,7 +271,9 @@ class MusicController extends ChangeNotifier {
   void _patchQueueFavorite(String trackId) {
     queue = [
       for (final t in queue)
-        t.id == trackId ? t.copyWith(isFavorite: !t.isFavorite) : t,
+        t.id == trackId
+            ? t.copyWith(isFavorite: favoriteIds.contains(trackId))
+            : t,
     ];
   }
 
