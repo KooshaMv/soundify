@@ -190,7 +190,14 @@ class SessionController extends ChangeNotifier {
   Future<void> applyTokens(TokenPair pair, {User? knownUser}) async {
     await _saveTokens(pair);
     hasStoredSession = true;
-    user = knownUser ?? await _api.me();
+    // The login response has no is_verified/created_at: load the full
+    // profile, and fall back to the short one only if that call fails.
+    try {
+      user = await _api.me();
+    } catch (_) {
+      if (knownUser == null) rethrow;
+      user = knownUser;
+    }
     status = AuthStatus.authenticated;
     notifyListeners();
   }

@@ -21,17 +21,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   static const _pages = [
     (
-      '🎧',
+      Icons.headphones_rounded,
       'گوش کنید، بی‌وقفه',
       'هزاران آهنگ فارسی و بین‌المللی را به‌صورت آنلاین و باکیفیت پخش کنید.',
     ),
     (
-      '🔐',
+      Icons.fingerprint_rounded,
       'امن و سریع',
-      'ورود امن با رمز یک‌بارمصر و قفل‌گشایی با اثر انگشت یا چهره.',
+      'حساب امن با تأیید ایمیل و ورود سریع با اثر انگشت یا چهره.',
     ),
     (
-      '🌙',
+      Icons.music_note_rounded,
       'همیشه در پس‌زمینه',
       'موسیقی هنگام کار با برنامه‌های دیگر یا خاموش‌بودن صفحه ادامه پیدا می‌کند.',
     ),
@@ -73,7 +73,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text(icon, style: const TextStyle(fontSize: 92)),
+                        Container(
+                          width: 132,
+                          height: 132,
+                          decoration: BoxDecoration(
+                            color: AppColors.accent.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(36),
+                          ),
+                          child: Icon(icon,
+                              color: AppColors.accent, size: 72),
+                        ),
                         const SizedBox(height: 28),
                         Text(title,
                             style: const TextStyle(
@@ -118,7 +127,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 style: FilledButton.styleFrom(
                     backgroundColor: AppColors.accent,
                     padding: const EdgeInsets.symmetric(vertical: 16)),
-                onPressed: _finish,
+                onPressed: isLast
+                    ? _finish
+                    : () => _controller.nextPage(
+                        duration: const Duration(milliseconds: 320),
+                        curve: Curves.easeOutCubic),
                 child: Text(
                     isLast ? 'شروع کنیم' : 'بعدی',
                     style: const TextStyle(
